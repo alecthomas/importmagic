@@ -114,3 +114,26 @@ def test_encoding_score(index):
 def test_score_boosts_apply_to_scopes(index):
     print(index.symbol_scores('basename'))
     assert index.symbol_scores('basename')[0][1:] == ('os.path', 'basename')
+
+
+def test_symbol_scores_same_name_as_module(index):
+    datetime_matches = [m[1:] for m in index.symbol_scores('datetime')]
+    assert ('datetime', None) in datetime_matches
+    assert ('datetime', 'datetime') in datetime_matches
+
+    pprint_matches = [m[1:] for m in index.symbol_scores('pprint')]
+    assert ('pprint', None) in pprint_matches
+    assert ('pprint', 'pprint') in pprint_matches
+
+
+def test_symbol_scores_nested_same_name_modules():
+    tree = SymbolIndex()
+    with tree.enter('pkg') as pkg_tree:
+        with pkg_tree.enter('pkg') as sub_tree:
+            sub_tree.index_source('pkg.py', 'def helper():\n    pass\n')
+    assert [m[1:] for m in tree.symbol_scores('pkg')] == [
+        ('pkg', None),
+        ('pkg', 'pkg'),
+    ]
+    assert tree.symbol_scores('pkg.helper')[0][1:] == ('pkg', 'pkg')
+    assert tree.symbol_scores('pkg.pkg.helper')[0][1:] == ('pkg.pkg', None)
