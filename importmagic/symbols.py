@@ -305,6 +305,15 @@ class UnknownSymbolVisitor(ast.NodeVisitor):
         with self._scope.start_reference():
             self.visit(node.value)
 
+    def visit_AnnAssign(self, node):
+        with self._scope.start_definition():
+            self.visit(node.target)
+        with self._scope.start_reference():
+            self.visit(node.annotation)
+        if node.value is not None:
+            with self._scope.start_reference():
+                self.visit(node.value)
+
     def visit_ClassDef(self, node):
         for decorator in getattr(node, 'decorator_list', []):
             with self._scope.start_reference():
