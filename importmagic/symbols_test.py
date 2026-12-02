@@ -286,6 +286,53 @@ def test_annotations_from_typing():
     assert unresolved == set(['List'])
     assert unreferenced == set(['Tuple', 'Dict'])
 
+
+def test_annotated_assignment_defines_target_and_references_type():
+    src = dedent("""
+        import pandas as pd
+        from pandas import DataFrame
+
+        def test_loading_data_from_csv() -> None:
+            data: DataFrame = pd.DataFrame(columns=['User'])
+            assert data.shape == (0, 1)
+
+        test_loading_data_from_csv()
+        """)
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    assert unresolved == set()
+    assert unreferenced == set()
+
+
+def test_annotated_assignment_unresolved_annotation_and_value():
+    src = dedent("""
+        def func():
+            data: DataFrame = pd.DataFrame()
+            x: UnresolvedType
+            return data.shape
+
+        func()
+        """)
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    assert unresolved == set(['DataFrame', 'pd.DataFrame', 'UnresolvedType'])
+    assert unreferenced == set()
+
+
+def test_annotated_assignment_attribute_target():
+    src = dedent("""
+        def func(self):
+            self.data: DataFrame = make_df()
+            missing.attr: int = 1
+
+        func(None)
+        """)
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    assert unresolved == set(['DataFrame', 'make_df', 'missing.attr'])
+    assert unreferenced == set()
+
+
 class TestSymbolCollection(object):
     def _collect(self, src, include_unreferenced=False):
         scope = Scope.from_source(src)
