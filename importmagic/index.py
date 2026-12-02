@@ -253,20 +253,7 @@ class SymbolIndex(object):
         # os.path.basename      os.path basename  ->    import os.path
         # basename              os.path basename   ->   from os.path import basename
         # path.basename         os.path basename   ->   from os import path
-        def fixup(module, variable):
-            prefix = module.split('.')
-            if variable is not None:
-                prefix.append(variable)
-            seeking = symbol.split('.')
-            new_module = []
-            while prefix and seeking[0] != prefix[0]:
-                new_module.append(prefix.pop(0))
-            if new_module:
-                module, variable = '.'.join(new_module), prefix[0]
-            else:
-                variable = None
-            return module, variable
-
+        # datetime              datetime datetime  ->   from datetime import datetime
         def score_walk(scope, scale):
             sub_path, score = self._score_key(scope, full_key)
             if score > 0.1:
@@ -275,8 +262,14 @@ class SymbolIndex(object):
                     sub_path, from_symbol = sub_path[:i], '.'.join(sub_path[i + 1:])
                 except ValueError:
                     from_symbol = None
-                package_path = '.'.join(path + sub_path)
-                package_path, from_symbol = fixup(package_path, from_symbol)
+                if path:
+                    package_path = '.'.join(path)
+                    from_symbol = sub_path[0] if sub_path else from_symbol
+                elif sub_path:
+                    package_path = '.'.join(sub_path)
+                    from_symbol = None
+                else:
+                    package_path = ''
                 scores.append((score * scale, package_path, from_symbol))
 
             for key, subscope in scope._tree.items():
