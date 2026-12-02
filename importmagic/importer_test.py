@@ -499,3 +499,91 @@ def test_imports_partial_file(index):
         ''')
     imports = Imports(index, src)
     assert imports.update_source() == src
+
+
+def test_imports_after_try_except_block(index):
+    src = dedent('''
+        try:
+            import ujson as json
+        except ImportError:
+            import json
+
+        from collections import defaultdict
+        import sys
+
+        def main():
+            print(os.uname())
+            a = defaultdict(list)
+            return json, a
+        ''').strip()
+    expected_src = dedent('''
+        try:
+            import ujson as json
+        except ImportError:
+            import json
+
+        import os
+        from collections import defaultdict
+
+
+        def main():
+            print(os.uname())
+            a = defaultdict(list)
+            return json, a
+        ''').strip()
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    new_src = update_imports(src, index, unresolved, unreferenced).strip()
+    assert expected_src == new_src
+
+
+def test_imports_only_try_except_block_not_duplicated(index):
+    src = dedent('''
+        try:
+            import ujson as json
+        except ImportError:
+            import json
+
+        def main():
+            print(os.uname())
+            return json
+        ''').strip()
+    expected_src = dedent('''
+        import os
+
+
+        try:
+            import ujson as json
+        except ImportError:
+            import json
+
+        def main():
+            print(os.uname())
+            return json
+        ''').strip()
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    new_src = update_imports(src, index, unresolved, unreferenced).strip()
+    assert expected_src == new_src
+
+
+def test_imports_inside_function_not_hoisted(index):
+    src = dedent('''
+        def main():
+            import sys
+            print(os.uname())
+            return sys
+        ''').strip()
+    expected_src = dedent('''
+        import os
+
+
+        def main():
+            import sys
+            print(os.uname())
+            return sys
+        ''').strip()
+    scope = Scope.from_source(src)
+    unresolved, unreferenced = scope.find_unresolved_and_unreferenced_symbols()
+    new_src = update_imports(src, index, unresolved, unreferenced).strip()
+    assert expected_src == new_src

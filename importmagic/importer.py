@@ -14,8 +14,8 @@ from importmagic.six import StringIO
 class Iterator(object):
     def __init__(self, tokens, start=None, end=None):
         self._tokens = tokens
-        self._cursor = start or 0
-        self._end = end or len(self._tokens)
+        self._cursor = 0 if start is None else start
+        self._end = len(self._tokens) if end is None else end
 
     def rewind(self):
         self._cursor -= 1
@@ -237,7 +237,7 @@ class Imports(object):
                 indentation += 1
                 continue
             elif token[0] == tokenize.DEDENT:
-                indentation += 1
+                indentation = max(0, indentation - 1)
                 continue
 
             if indentation:
